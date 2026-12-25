@@ -32,6 +32,11 @@ details{border-top:1px solid #e3e9ef;padding:8px 1px}summary{font-weight:bold;fo
 <div class="topline"><span>⌕ FILTROS DE BÚSQUEDA</span><button id="clear">Limpiar</button></div>
 <div class="tabs"><button class="primary">▤ Ficha</button><button>▥ Resumen</button></div>
 <input class="searchbox" id="q" placeholder="Buscar equipo, jugador o partido...">
+<div style="margin:12px 0;padding:10px;background:#eef5fb;border:1px solid #cbdceb;border-radius:7px"><strong>⚡ CONECTAR BASE DE DATOS REAL</strong><div class="fields">
+<input id="apiKey" type="password" placeholder="Pegá tu API Key acá"><button id="saveKey" class="primary">Guardar clave en este navegador</button>
+<input id="leagueSearch" placeholder="Buscar competición (ej. Premier League)"><button id="searchLeague">Buscar competiciones</button>
+<select id="leagueSelect"><option value="">Elegí una competición</option></select><select id="seasonSelect"><option value="">Temporada</option></select>
+<button id="loadFixtures" class="primary">Cargar TODOS los partidos disponibles</button><div id="apiStatus" style="font-size:11px;color:#52677a;line-height:1.4">La clave queda guardada solo en este navegador. No la compartas.</div></div></div>
 <details open><summary>COMPETICIÓN</summary><div class="fields"><select id="competition"><option value="">Todas las competiciones</option><option>Mundial</option><option>Copa América</option><option>Amistosos Selecciones</option></select></div></details>
 <details><summary>EDICIÓN / AÑO</summary><div class="fields"><input id="year" placeholder="Ej. 1986"></div></details>
 <details><summary>FASE</summary><div class="fields"><select><option>Todas las fases</option><option>Grupos</option><option>Final</option><option>Semifinal</option></select></div></details>
@@ -54,7 +59,7 @@ details{border-top:1px solid #e3e9ef;padding:8px 1px}summary{font-weight:bold;fo
 </section>
 </main>
 <script>
-const data=[
+let data=[
 {date:'30/06/1974',year:'1974',comp:'Mundial',stage:'Grupos',home:'Argentina',away:'Brasil',a:1,b:2,fa:'🇦🇷',fb:'🇧🇷',venue:'Hannover',goals:['R. Rivellino 32′','Jairzinho 49′'],note:'Registro de demostración'},
 {date:'18/06/1978',year:'1978',comp:'Mundial',stage:'Grupos',home:'Argentina',away:'Brasil',a:0,b:0,fa:'🇦🇷',fb:'🇧🇷',venue:'Rosario',goals:[]},
 {date:'02/07/1989',year:'1989',comp:'Copa América',stage:'Grupos',home:'Brasil',away:'Argentina',a:2,b:1,fa:'🇧🇷',fb:'🇦🇷',venue:'Río de Janeiro',goals:['Bebeto 55′','Romário 72′','Caniggia 80′']},
@@ -75,6 +80,14 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.
 $('clear').onclick=()=>{['q','team','year'].forEach(id=>$(id).value='');$('competition').value='';renderList()};
 $('fullMatch').onclick=()=>{const m=data[selected];alert('Ficha completa: '+m.home+' '+m.a+' - '+m.b+' '+m.away+' ('+m.date+').\n\nEsta versión muestra datos de ejemplo. El video íntegro no está incluido; se podrá abrir aquí cuando conectemos una fuente legal que lo ofrezca.')};
 $('share').onclick=()=>{const m=data[selected];const t=m.home+' '+m.a+' - '+m.b+' '+m.away+' · '+m.date+' · Archivo Lambolla';if(navigator.share)navigator.share({title:'Archivo Lambolla',text:t});else if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert('Ficha copiada'))};
-renderList();renderDetail();
+
+const API='https://v3.football.api-sports.io';
+let selectedLeague=[];
+$('apiKey').value=localStorage.getItem('archivo_lambolla_api_key')||'';
+async function apiGet(path){const key=localStorage.getItem('archivo_lambolla_api_key')||$('apiKey').value.trim();if(!key)throw Error('Primero guardá tu API Key.');const r=await fetch(API+path,{headers:{'x-apisports-key':key}});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(j.errors&&Object.keys(j.errors).length)throw Error(JSON.stringify(j.errors));return j}
+$('saveKey').onclick=async()=>{const k=$('apiKey').value.trim();if(!k){$('apiStatus').textContent='Pegá tu clave primero.';return}localStorage.setItem('archivo_lambolla_api_key',k);try{await apiGet('/status');$('apiStatus').textContent='Conexión correcta. Ya podés buscar competiciones.'}catch(e){$('apiStatus').textContent='No se pudo conectar: '+e.message}};
+$('searchLeague').onclick=async()=>{try{$('apiStatus').textContent='Buscando competiciones...';const q=$('leagueSearch').value.trim();if(q.length<3)throw Error('Escribí al menos 3 letras.');const j=await apiGet('/leagues?search='+encodeURIComponent(q));selectedLeague=j.response||[];$('leagueSelect').innerHTML='<option value="">Elegí una competición</option>'+selectedLeague.map(x=>'<option value="'+x.league.id+'">'+x.league.name+' — '+(x.country.name||'Internacional')+'</option>').join('');$('apiStatus').textContent=selectedLeague.length+' competiciones encontradas.';$('leagueSelect').onchange=()=>{const l=selectedLeague.find(x=>String(x.league.id)===$('leagueSelect').value);$('seasonSelect').innerHTML='<option value="">Elegí temporada</option>'+(l?.seasons||[]).map(s=>'<option value="'+s.year+'">'+s.year+'</option>').join('')}}catch(e){$('apiStatus').textContent='Error: '+e.message}};
+$('loadFixtures').onclick=async()=>{try{const id=$('leagueSelect').value,season=$('seasonSelect').value;if(!id||!season)throw Error('Elegí competición y temporada.');$('apiStatus').textContent='Descargando partidos...';let all=[],page=1,total=1;do{const j=await apiGet('/fixtures?league='+id+'&season='+season+'&page='+page);all=all.concat(j.response||[]);total=j.paging?.total||1;page++}while(page<=total&&page<=30);if(!all.length)throw Error('No hay partidos disponibles para esa selección.');data=all.map(x=>({date:new Date(x.fixture.date).toLocaleDateString('es-AR'),year:String(x.league.season),comp:x.league.name,stage:x.league.round||'',home:x.teams.home.name,away:x.teams.away.name,a:x.goals.home??'-',b:x.goals.away??'-',fa:'⚽',fb:'⚽',venue:x.fixture.venue?.name||'—',goals:[],fixtureId:x.fixture.id,status:x.fixture.status.long}));selected=0;renderList();renderDetail();$('apiStatus').textContent='¡Listo! '+all.length+' partidos disponibles cargados para esta competición y temporada.'}catch(e){$('apiStatus').textContent='Error: '+e.message}};
+\nrenderList();renderDetail();
 </script>
 </body></html>
