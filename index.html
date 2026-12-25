@@ -74,8 +74,32 @@ function renderList(){const q=$('q').value.toLowerCase(),team=$('team').value.to
 const found=data.map((m,i)=>({...m,i})).filter(m=>(!q||[m.home,m.away,m.comp,m.year].join(' ').toLowerCase().includes(q))&&(!team||[m.home,m.away].join(' ').toLowerCase().includes(team))&&(!year||m.year.includes(year))&&(!comp||m.comp===comp));
 $('count').textContent=found.length+' PARTIDOS';$('counter').textContent=found.length+' resultados';$('matches').innerHTML=found.length?found.map(m=>`<div class="match ${m.i===selected?'active':''}" data-i="${m.i}"><div class="matchtop"><span>${m.date} · ${m.comp}</span><span>${m.stage}</span></div><div class="scoreline"><span class="team">${m.fa} ${m.home}</span><span class="score">${m.a} : ${m.b}</span><span class="team">${m.away} ${m.fb}</span></div><div class="meta">⌖ ${m.venue}</div></div>`).join(''):'<div class="empty">No se encontraron partidos con esos filtros.</div>';
 document.querySelectorAll('.match').forEach(el=>el.onclick=()=>{selected=Number(el.dataset.i);renderList();renderDetail()})}
-function renderDetail(){const m=data[selected];$('home').textContent=m.home.toUpperCase();$('away').textContent=m.away.toUpperCase();$('flagA').textContent=m.fa;$('flagB').textContent=m.fb;$('score').textContent=m.a+' | '+m.b;$('crumb').textContent=m.year+' · '+m.comp.toUpperCase()+' · '+m.stage.toUpperCase();$('submeta').textContent=m.date+' · '+m.comp+' · '+m.venue;
-const content={goles:m.goals.length?m.goals.map(g=>'<div class="event"><span>⚽ '+g+'</span><small>Registro histórico</small></div>').join(''):'<div class="empty">No hay goles registrados en esta ficha de demostración.</div>',tarjetas:'<div class="empty">Datos de tarjetas no cargados todavía.</div>',cambios:'<div class="empty">Datos de cambios no cargados todavía.</div>',alineaciones:'<div class="empty">Las alineaciones históricas se incorporarán al conectar la base de datos.</div>',estadisticas:'<div class="empty">Estadísticas detalladas todavía no disponibles.</div>',tiros:'<div class="empty">Mapa de tiros todavía no disponible.</div>'};$('content').innerHTML=content[tab];document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab))}
+let detailCache={};
+async function sbDetail(path){const r=await fetch(SB+path);if(!r.ok)throw Error('Esta ficha no tiene ese detalle en los datos abiertos.');return r.json()}
+async function renderDetail(){const m=data[selected];$('home').textContent=m.home.toUpperCase();$('away').textContent=m.away.toUpperCase();$('flagA').textContent=m.fa;$('flagB').textContent=m.fb;$('score').textContent=m.a+' | '+m.b;$('crumb').textContent=m.year+' · '+m.comp.toUpperCase()+' · '+m.stage.toUpperCase();$('submeta').textContent=m.date+' · '+m.comp+' · '+m.venue;
+$('content').innerHTML='<div class="empty">Cargando información...</div>';document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+try{
+if(!m.matchId){$('content').innerHTML='<div class="empty">Seleccioná un partido cargado desde la fuente de datos para consultar sus detalles.</div>';return}
+if(!detailCache[m.matchId]){const tasks=await Promise.allSettled([sbDetail('/lineups/'+m.matchId+'.json'),sbDetail('/events/'+m.matchId+'.json')]);detailCache[m.matchId]={lineups:tasks[0].status==='fulfilled'?tasks[0].value:null,events:tasks[1].status==='fulfilled'?tasks[1].value:null}}
+const d=detailCache[m.matchId],events=Array.isArray(d.events)?d.events:[],lineups=Array.isArray(d.lineups)?d.lineups:[];
+const teamName=e=>e?.team?.name||e?.possession_team?.name||'';
+const goals=events.filter(e=>e.type?.name==='Shot'&&e.shot?.outcome?.name==='Goal');
+const cards=events.filter(e=>e.type?.name==='Foul Committed'&&e.foul_committed?.card);
+const subs=events.filter(e=>e.type?.name==='Substitution');
+const shots=events.filter(e=>e.type?.name==='Shot');
+const passes=events.filter(e=>e.type?.name==='Pass');
+const fouls=events.filter(e=>e.type?.name==='Foul Committed');
+const corners=events.filter(e=>e.type?.name==='Pass'&&e.pass?.type?.name==='Corner');
+const goalHtml=goals.length?goals.map(e=>'<div class="event"><span>⚽ '+(e.player?.name||'Jugador')+' · '+teamName(e)+'</span><small>'+e.minute+'\''+(e.shot?.type?.name?' · '+e.shot.type.name:'')+'</small></div>').join(''):'<div class="empty">No hay goles detallados en el archivo abierto.</div>';
+const cardHtml=cards.length?cards.map(e=>'<div class="event"><span>🟨 '+(e.player?.name||'Jugador')+' · '+teamName(e)+'</span><small>'+e.minute+'\' · '+(e.foul_committed.card.name||'Tarjeta')+'</small></div>').join(''):'<div class="empty">No hay tarjetas registradas.</div>';
+const subHtml=subs.length?subs.map(e=>'<div class="event"><span>↔ '+(e.player?.name||'Jugador')+' sale</span><small>'+e.minute+'\' · entra '+(e.substitution?.replacement?.name||'—')+'</small></div>').join(''):'<div class="empty">No hay cambios registrados.</div>';
+const lineHtml=lineups.length?lineups.map(t=>'<h4>'+t.team_name+'</h4><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">'+(t.lineup||[]).map(p=>'<div class="event"><span>'+(p.jersey_number??'')+' '+p.player_name+'</span><small>'+(p.positions?.[0]?.position||'')+'</small></div>').join('')+'</div>').join(''):'<div class="empty">No hay alineaciones disponibles para este partido.</div>';
+const statHtml='<div class="event"><span>Remates</span><b>'+shots.length+'</b></div><div class="event"><span>Pases registrados</span><b>'+passes.length+'</b></div><div class="event"><span>Faltas</span><b>'+fouls.length+'</b></div><div class="event"><span>Córners identificados</span><b>'+corners.length+'</b></div><p class="meta">Son recuentos de eventos disponibles, no estadísticas oficiales completas. La posesión y precisión de pase no se calculan si la fuente no las ofrece.</p>';
+const shotHtml=shots.length?shots.map(e=>'<div class="event"><span>🎯 '+(e.player?.name||'Remate')+' · '+teamName(e)+'</span><small>'+e.minute+'\' · '+(e.shot?.outcome?.name||'Sin resultado')+'</small></div>').join(''):'<div class="empty">No hay mapa ni eventos de remates disponibles.</div>';
+const content={goles:goalHtml,tarjetas:cardHtml,cambios:subHtml,alineaciones:lineHtml,estadisticas:statHtml,tiros:shotHtml};$('content').innerHTML=content[tab]||goalHtml;
+}catch(e){$('content').innerHTML='<div class="empty">'+e.message+'</div>'}
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab))}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderDetail()});
 ['q','team','year','competition'].forEach(id=>$(id).addEventListener('input',renderList));
 $('clear').onclick=()=>{['q','team','year'].forEach(id=>$(id).value='');$('competition').value='';renderList()};
