@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARCHIVO LAMBOLLA | Base de datos de partidos</title>
+<style>
+:root{--blue:#073b70;--navy:#082e55;--line:#d7e0e8;--bg:#edf2f6;--muted:#68798a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:13px Arial,sans-serif;color:#172536}
+header{height:58px;background:linear-gradient(100deg,#062f5b,#1760a0);color:white;display:flex;align-items:center;justify-content:space-between;padding:0 20px;box-shadow:0 2px 7px #0003}
+.brand{font-weight:800;letter-spacing:1.3px;font-size:18px}.brand small{display:block;font-size:9px;letter-spacing:2px;font-weight:500;margin-top:3px;color:#cfe4fa}
+main{display:grid;grid-template-columns:245px 330px minmax(420px,1fr);gap:8px;padding:9px;min-height:calc(100vh - 58px)}
+.panel{background:white;border:1px solid #cbd6df;border-radius:9px;box-shadow:0 1px 3px #17324d12;overflow:hidden;min-width:0}
+.filters{padding:10px}.topline{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:11px;margin-bottom:9px}
+button,select,input{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:5px;background:#f5f8fb;padding:7px 9px;color:#17324d}button:hover{filter:brightness(.96)}
+.primary{background:var(--blue);border-color:var(--blue);color:white;font-weight:bold}.tabs{display:flex;gap:5px;margin-bottom:10px}.tabs button{flex:1}
+details{border-top:1px solid #e3e9ef;padding:8px 1px}summary{font-weight:bold;font-size:11px;letter-spacing:.5px;cursor:pointer;color:#24384b}
+.fields{display:grid;gap:6px;padding-top:9px}.fields input,.fields select,.searchbox{width:100%;padding:8px;border:1px solid #d7e0e8;border-radius:5px;background:#f8fafc}
+.results-head{padding:12px;border-bottom:1px solid var(--line);font-weight:bold;display:flex;justify-content:space-between}.chips{padding:8px;display:flex;gap:5px;flex-wrap:wrap;border-bottom:1px solid var(--line)}.chip{background:#eaf2fa;color:#174c7e;padding:4px 7px;border-radius:12px;font-size:10px}
+.match{padding:10px;border-bottom:1px solid #e8edf2;cursor:pointer}.match:hover,.match.active{background:#edf5fc}.matchtop{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;margin-bottom:8px}.scoreline{display:grid;grid-template-columns:1fr 48px 1fr;align-items:center;gap:5px;font-weight:bold}.team:last-child{text-align:right}.score{background:var(--navy);color:white;text-align:center;padding:5px;border-radius:4px;font-size:15px}.meta{font-size:10px;color:var(--muted);margin-top:6px}
+.detail{padding:15px}.crumb{font-size:10px;color:var(--muted);text-align:center;letter-spacing:1px}.hero{display:flex;align-items:center;justify-content:space-around;padding:22px 5px 16px;gap:10px}.club{text-align:center;font-size:16px;font-weight:bold;min-width:100px}.flag{font-size:27px;display:block;margin-bottom:6px}.bigscore{font-size:31px;background:var(--navy);color:white;padding:8px 18px;border-radius:8px;font-weight:bold;white-space:nowrap}
+.submeta{text-align:center;color:var(--muted);font-size:11px;padding-bottom:14px;border-bottom:3px solid #dce6ef}
+.nav{display:flex;gap:4px;overflow:auto;padding:10px 0;border-bottom:1px solid var(--line)}.nav button{white-space:nowrap;font-size:10px}.nav button.active{background:#e6f0fa;color:#073b70;border-color:#b7cee5;font-weight:bold}
+.content{padding:13px 2px;min-height:130px}.event{display:flex;justify-content:space-between;padding:9px 5px;border-bottom:1px solid #edf1f4}.event small{color:var(--muted)}.actions{display:flex;gap:8px;flex-wrap:wrap;padding:10px 0}.full{background:#073b70;color:white;border:0;font-weight:bold;padding:11px 16px}.empty{color:var(--muted);padding:22px;text-align:center}
+@media(max-width:950px){main{grid-template-columns:220px 1fr}.detail{grid-column:1/-1;grid-row:2}.filters{grid-row:1}.results{grid-column:2;grid-row:1}}
+@media(max-width:620px){main{display:flex;flex-direction:column}.filters{order:1}.results{order:2}.detail{order:3}.hero{padding:15px 0}.club{font-size:13px}.bigscore{font-size:24px}}
+</style>
+</head>
+<body>
+<header><div class="brand">⚽ ARCHIVO LAMBOLLA<small>BASE DE DATOS DE PARTIDOS</small></div><div id="counter">Vista de demostración</div></header>
+<main>
+<aside class="panel filters">
+<div class="topline"><span>⌕ FILTROS DE BÚSQUEDA</span><button id="clear">Limpiar</button></div>
+<div class="tabs"><button class="primary">▤ Ficha</button><button>▥ Resumen</button></div>
+<input class="searchbox" id="q" placeholder="Buscar equipo, jugador o partido...">
+<details open><summary>COMPETICIÓN</summary><div class="fields"><select id="competition"><option value="">Todas las competiciones</option><option>Mundial</option><option>Copa América</option><option>Amistosos Selecciones</option></select></div></details>
+<details><summary>EDICIÓN / AÑO</summary><div class="fields"><input id="year" placeholder="Ej. 1986"></div></details>
+<details><summary>FASE</summary><div class="fields"><select><option>Todas las fases</option><option>Grupos</option><option>Final</option><option>Semifinal</option></select></div></details>
+<details open><summary>EQUIPOS</summary><div class="fields"><label><input type="checkbox" checked> Local y visitante</label><input id="team" placeholder="Nombre del equipo"></div></details>
+<details><summary>GOLES</summary><div class="fields"><select><option>Cualquier resultado</option><option>Con goles</option><option>Sin goles</option></select><input placeholder="Goles del local"><input placeholder="Goles del visitante"></div></details>
+<details><summary>GOLEADOR / ASISTENTE</summary><div class="fields"><input placeholder="Nombre del goleador"><input placeholder="Nombre del asistente"></div></details>
+<details><summary>JUGADOR</summary><div class="fields"><input placeholder="Nombre del jugador"></div></details>
+<details><summary>ENTRENADOR / ÁRBITRO</summary><div class="fields"><input placeholder="Entrenador"><input placeholder="Árbitro"></div></details>
+</aside>
+<section class="panel results">
+<div class="results-head"><span id="count">PARTIDOS</span><span>☷</span></div><div class="chips"><span class="chip">Archivo histórico</span><span class="chip">Resultados</span></div><div id="matches"></div>
+</section>
+<section class="panel detail">
+<div class="crumb" id="crumb">ARCHIVO HISTÓRICO · PARTIDO SELECCIONADO</div>
+<div class="hero"><div class="club"><span class="flag" id="flagA">🇦🇷</span><span id="home">ARGENTINA</span></div><div class="bigscore" id="score">1 | 2</div><div class="club"><span class="flag" id="flagB">🇧🇷</span><span id="away">BRASIL</span></div></div>
+<div class="submeta" id="submeta">30/06/1974 · Mundial · Hannover</div>
+<div class="nav" id="nav"><button class="active" data-tab="goles">⚽ GOLES</button><button data-tab="tarjetas">▯ TARJETAS</button><button data-tab="cambios">↔ CAMBIOS</button><button data-tab="alineaciones">ALINEACIONES</button><button data-tab="estadisticas">ESTADÍSTICAS</button><button data-tab="tiros">MAPA DE TIROS</button></div>
+<div class="content" id="content"></div>
+<div class="actions"><button class="full" id="fullMatch">▶ VER PARTIDO COMPLETO</button><button id="share">Compartir ficha</button></div>
+</section>
+</main>
+<script>
+const data=[
+{date:'30/06/1974',year:'1974',comp:'Mundial',stage:'Grupos',home:'Argentina',away:'Brasil',a:1,b:2,fa:'🇦🇷',fb:'🇧🇷',venue:'Hannover',goals:['R. Rivellino 32′','Jairzinho 49′'],note:'Registro de demostración'},
+{date:'18/06/1978',year:'1978',comp:'Mundial',stage:'Grupos',home:'Argentina',away:'Brasil',a:0,b:0,fa:'🇦🇷',fb:'🇧🇷',venue:'Rosario',goals:[]},
+{date:'02/07/1989',year:'1989',comp:'Copa América',stage:'Grupos',home:'Brasil',away:'Argentina',a:2,b:1,fa:'🇧🇷',fb:'🇦🇷',venue:'Río de Janeiro',goals:['Bebeto 55′','Romário 72′','Caniggia 80′']},
+{date:'24/06/1990',year:'1990',comp:'Mundial',stage:'Octavos',home:'Argentina',away:'Brasil',a:1,b:0,fa:'🇦🇷',fb:'🇧🇷',venue:'Turín',goals:['Caniggia 81′']},
+{date:'25/07/2004',year:'2004',comp:'Copa América',stage:'Final',home:'Brasil',away:'Argentina',a:2,b:2,fa:'🇧🇷',fb:'🇦🇷',venue:'Lima',goals:['K. González 20′','Luisão 45′','César Delgado 87′','Adriano 90′']},
+{date:'10/07/2021',year:'2021',comp:'Copa América',stage:'Final',home:'Brasil',away:'Argentina',a:0,b:1,fa:'🇧🇷',fb:'🇦🇷',venue:'Río de Janeiro',goals:['Ángel Di María 22′']}
+];
+let selected=0,tab='goles';
+const $=id=>document.getElementById(id);
+function renderList(){const q=$('q').value.toLowerCase(),team=$('team').value.toLowerCase(),year=$('year').value,comp=$('competition').value;
+const found=data.map((m,i)=>({...m,i})).filter(m=>(!q||[m.home,m.away,m.comp,m.year].join(' ').toLowerCase().includes(q))&&(!team||[m.home,m.away].join(' ').toLowerCase().includes(team))&&(!year||m.year.includes(year))&&(!comp||m.comp===comp));
+$('count').textContent=found.length+' PARTIDOS';$('counter').textContent=found.length+' resultados';$('matches').innerHTML=found.length?found.map(m=>`<div class="match ${m.i===selected?'active':''}" data-i="${m.i}"><div class="matchtop"><span>${m.date} · ${m.comp}</span><span>${m.stage}</span></div><div class="scoreline"><span class="team">${m.fa} ${m.home}</span><span class="score">${m.a} : ${m.b}</span><span class="team">${m.away} ${m.fb}</span></div><div class="meta">⌖ ${m.venue}</div></div>`).join(''):'<div class="empty">No se encontraron partidos con esos filtros.</div>';
+document.querySelectorAll('.match').forEach(el=>el.onclick=()=>{selected=Number(el.dataset.i);renderList();renderDetail()})}
+function renderDetail(){const m=data[selected];$('home').textContent=m.home.toUpperCase();$('away').textContent=m.away.toUpperCase();$('flagA').textContent=m.fa;$('flagB').textContent=m.fb;$('score').textContent=m.a+' | '+m.b;$('crumb').textContent=m.year+' · '+m.comp.toUpperCase()+' · '+m.stage.toUpperCase();$('submeta').textContent=m.date+' · '+m.comp+' · '+m.venue;
+const content={goles:m.goals.length?m.goals.map(g=>'<div class="event"><span>⚽ '+g+'</span><small>Registro histórico</small></div>').join(''):'<div class="empty">No hay goles registrados en esta ficha de demostración.</div>',tarjetas:'<div class="empty">Datos de tarjetas no cargados todavía.</div>',cambios:'<div class="empty">Datos de cambios no cargados todavía.</div>',alineaciones:'<div class="empty">Las alineaciones históricas se incorporarán al conectar la base de datos.</div>',estadisticas:'<div class="empty">Estadísticas detalladas todavía no disponibles.</div>',tiros:'<div class="empty">Mapa de tiros todavía no disponible.</div>'};$('content').innerHTML=content[tab];document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab))}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderDetail()});
+['q','team','year','competition'].forEach(id=>$(id).addEventListener('input',renderList));
+$('clear').onclick=()=>{['q','team','year'].forEach(id=>$(id).value='');$('competition').value='';renderList()};
+$('fullMatch').onclick=()=>{const m=data[selected];alert('Ficha completa: '+m.home+' '+m.a+' - '+m.b+' '+m.away+' ('+m.date+').\n\nEsta versión muestra datos de ejemplo. El video íntegro no está incluido; se podrá abrir aquí cuando conectemos una fuente legal que lo ofrezca.')};
+$('share').onclick=()=>{const m=data[selected];const t=m.home+' '+m.a+' - '+m.b+' '+m.away+' · '+m.date+' · Archivo Lambolla';if(navigator.share)navigator.share({title:'Archivo Lambolla',text:t});else if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert('Ficha copiada'))};
+renderList();renderDetail();
+</script>
+</body></html>
